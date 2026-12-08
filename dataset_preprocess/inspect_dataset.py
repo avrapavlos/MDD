@@ -5,26 +5,50 @@
 # 3. clear_dataset.py: καθαρίζει το dataset από μη έγκυρες εγγραφες και καθαρίζει το dataset -> παράγει ενα αρχείο csv με ονομα clean_reviews.csv
 # 4. prepare_dataset.py: προετοιμάζει το dataset για ανάλυση και μετατρέπει τις ημερομηνίες σε datetime με unix timestamp -> παράγει ενα αρχείο csv με ονομα prepared_reviews.csv
 
+
+from pathlib import Path
 import pandas as pd
 
-# Ορισμός της διαδρομής του αρχείου CSV
-file_path = "data/Reviews.csv"
+# Βρίσκουμε τον κεντρικό φάκελο του έργου
+project_root = Path(__file__).resolve().parents[1]
 
-# Φόρτωση του dataset
-df = pd.read_csv(file_path)
+# Ορίζουμε τη διαδρομή του αρχικού dataset
+file_path = project_root / "data" / "Reviews.csv"
 
-# Εμφάνιση του αριθμού γραμμών και στηλών
-print("ΔΙΑΣΤΑΣΕΙΣ DATASET")
+# Ελέγχουμε αν υπάρχει το αρχείο
+if not file_path.is_file():
+    raise FileNotFoundError(
+        f"Δεν βρέθηκε το αρχείο:\n{file_path}"
+    )
+
+# Έλεγχος ονόματος αρχείου
+if file_path.name.lower() != "reviews.csv":
+    raise ValueError(
+        "Πρέπει να επιλέξεις το αρχικό αρχείο Reviews.csv."
+    )
+
+# Φόρτωση dataset
+try:
+    df = pd.read_csv(file_path)
+except Exception as error:
+    raise RuntimeError(
+        f"Αποτυχία ανάγνωσης του dataset: {error}"
+    ) from error
+
+# Εμφάνιση αριθμού γραμμών και στηλών
+print("\nΔΙΑΣΤΑΣΕΙΣ DATASET")
 print(df.shape)
 
 # Εμφάνιση ονομάτων στηλών
 print("\nΣΤΗΛΕΣ DATASET")
 print(df.columns.tolist())
 
-# Εμφάνιση των πρώτων 5 εγγραφών
+# Εμφάνιση πρώτων 5 εγγραφών
 print("\nΠΡΩΤΕΣ 5 ΑΞΙΟΛΟΓΗΣΕΙΣ")
 print(df.head())
 
 # Εμφάνιση τύπων δεδομένων
 print("\nΤΥΠΟΙ ΔΕΔΟΜΕΝΩΝ")
 print(df.dtypes)
+
+print("\nΗ ΕΠΙΘΕΩΡΗΣΗ ΤΟΥ DATASET ΟΛΟΚΛΗΡΩΘΗΚΕ!")
