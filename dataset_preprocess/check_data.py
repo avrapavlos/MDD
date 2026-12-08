@@ -2,80 +2,112 @@
 import pandas as pd
 from pathlib import Path
 
-# Βρίσκουμε τον κεντρικό φάκελο του project
-project_root = Path(__file__).resolve().parents[2]
+# Βρίσκουμε τον κεντρικό φάκελο του έργου
+project_root = Path(__file__).resolve().parents[1]
 
-# Ορίζουμε τη διαδρομή του dataset
+# Ορίζουμε τη διαδρομή του αρχικού dataset
 file_path = project_root / "data" / "Reviews.csv"
 
-# Διαβάζουμε το αρχείο CSV
-df = pd.read_csv(file_path)
+# Ελέγχουμε αν υπάρχει το αρχείο
+if not file_path.is_file():
+    raise FileNotFoundError(
+        f"Δεν βρέθηκε το αρχείο:\n{file_path}"
+    )
 
-# 1. Έλεγχος κενών τιμών
-print("\n--- MISSING VALUES ---")
-print(df.isna().sum())
+# Φορτώνουμε το αρχικό σύνολο δεδομένων
+try:
+    df = pd.read_csv(file_path)
+except Exception as error:
+    raise RuntimeError(
+        f"Σφάλμα κατά τη φόρτωση του αρχείου: {error}"
+    ) from error
 
-# 2. Έλεγχος διπλότυπων εγγραφών
-print("\n--- DUPLICATE ROWS ---")
-print(df.duplicated().sum())
-
-# 3. Έλεγχος διπλότυπων Id
-print("\n--- DUPLICATE IDS ---")
-print(df["Id"].duplicated().sum())
-
-# 4. Ελάχιστες και μέγιστες τιμές των διαστάσεων
-print("\n--- DIMENSION RANGES ---")
-
-dimensions = [
+# Ελέγχουμε αν υπάρχουν οι απαραίτητες στήλες
+required_columns = [
+    "Id",
     "Score",
     "Time",
     "HelpfulnessNumerator",
     "HelpfulnessDenominator"
 ]
 
-for column in dimensions:
-    print(
-        column,
-        "Min:", df[column].min(),
-        "Max:", df[column].max()
+missing_columns = [
+    column for column in required_columns
+    if column not in df.columns
+]
+
+if missing_columns:
+    raise ValueError(
+        f"Λείπουν οι απαραίτητες στήλες: {missing_columns}"
     )
 
-# 5. Έλεγχος μη έγκυρων τιμών Helpful​​ness
+# Εμφανίζουμε τις ελλιπείς τιμές
+print("\nΕΛΛΙΠΕΙΣ ΤΙΜΕΣ")
+print(df.isnull().sum())
+
+# Ελέγχουμε τις διπλότυπες εγγραφές
+print("\nΔΙΠΛΟΤΥΠΕΣ ΕΓΓΡΑΦΕΣ")
+print(df.duplicated().sum())
+
+# Ελέγχουμε τα διπλότυπα αναγνωριστικά
+print("\nΔΙΠΛΟΤΥΠΑ ΑΝΑΓΝΩΡΙΣΤΙΚΑ")
+print(df["Id"].duplicated().sum())
+
+# Εμφανίζουμε τις ελάχιστες και μέγιστες τιμές
+print("\nΕΛΑΧΙΣΤΕΣ ΚΑΙ ΜΕΓΙΣΤΕΣ ΤΙΜΕΣ")
+
+for column in [
+    "Score",
+    "Time",
+    "HelpfulnessNumerator",
+    "HelpfulnessDenominator"
+]:
+    print(
+        f"{column}: Ελάχιστο = {df[column].min()}, "
+        f"Μέγιστο = {df[column].max()}"
+    )
+
+# Εντοπίζουμε μη έγκυρες τιμές χρησιμότητας
 invalid_helpfulness = (
     (df["HelpfulnessNumerator"] < 0)
     | (df["HelpfulnessDenominator"] < 0)
-    | (df["HelpfulnessNumerator"] > df["HelpfulnessDenominator"])
+    | (
+        df["HelpfulnessNumerator"]
+        > df["HelpfulnessDenominator"]
+    )
 )
 
-print("\n--- INVALID HELPFULNESS ROWS ---")
+print("\nΜΗ ΕΓΚΥΡΕΣ ΤΙΜΕΣ ΧΡΗΣΙΜΟΤΗΤΑΣ")
 print(invalid_helpfulness.sum())
 
-# 6. Έλεγχος ημερομηνιών
-dates = pd.to_datetime(
-    df["Time"],
-    unit="s",
-    errors="coerce",
-    utc=True
-)
-
-print("\n--- TIME RANGE ---")
-print("Earliest date:", dates.min())
-print("Latest date:", dates.max())
-print("Invalid timestamps:", dates.isna().sum())
-
-
-# 7. Εμφάνιση των προβληματικών εγγραφών Helpfulness
-print("\n--- DETAILS OF INVALID HELPFULNESS ROWS ---")
-
+# Εμφανίζουμε τις προβληματικές εγγραφές
+print("\nΠΡΟΒΛΗΜΑΤΙΚΕΣ ΕΓΓΡΑΦΕΣ")
 print(
     df.loc[
         invalid_helpfulness,
         [
             "Id",
             "HelpfulnessNumerator",
-            "HelpfulnessDenominator",
-            "Score",
-            "Time"
+            "HelpfulnessDenominator"
         ]
-    ]
+    ].head(10)
 )
+
+# Μετατρέπουμε τις χρονικές τιμές σε αριθμούς
+timestamps = pd.to_numeric(df["Time"], errors="coerce")
+
+# Μετατρέπουμε τα Unix timestamps σε ημερομηνίες
+dates = pd.to_datetime(
+    timestamps,
+    unit="s",
+    errors="coerce",
+    utc=True
+)
+
+# Εμφανίζουμε το χρονικό εύρος
+print("\nΧΡΟΝΙΚΟ ΕΥΡΟΣ")
+print("Παλαιότερη ημερομηνία:", dates.min())
+print("Νεότερη ημερομηνία:", dates.max())
+print("Μη έγκυρες χρονικές τιμές:", dates.isna().sum())
+
+print("\nΟ ΕΛΕΓΧΟΣ ΤΟΥ DATASET ΟΛΟΚΛΗΡΩΘΗΚΕ")
