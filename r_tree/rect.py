@@ -60,7 +60,7 @@ class Rect:
             if not minr<=p<=maxr: return False
         return True
     
-    def mbr(self, other) -> Rect:
+    def mbr(self, other):
         """_This function tries to find the smallest rectangle that contains both [self] and [other]._"""
         if self.D != other.D: raise DimensionMismatchError
         return Rect (

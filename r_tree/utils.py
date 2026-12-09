@@ -40,6 +40,9 @@ class Review:
         self.time = time
         self.summary = summary
         self.text = text
+    def to_point(self) -> tuple:
+        """This function turns a Review into a 4D point for our rectangles and trees. I used the four properties in the project instructions."""
+        return (self.score, self.time, self.helpfulness_numerator, self.helpfulness_denominator)
 
 def normalize(value, min, max) -> float:
     """For better graphic representation, this function can help normalize any value to a percentage (between 0 and 1)
