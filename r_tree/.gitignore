@@ -1,3 +1,4 @@
 archive/
 *.out
 tasklist.md
+__pycache__/
