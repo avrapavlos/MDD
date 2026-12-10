@@ -1,5 +1,6 @@
 """_This file contains useful classes that can be accessed from all data structures._
 """
+import csv
 
 class Review:
     """This class was designed specifically based on the data from the project dataset.
@@ -40,6 +41,26 @@ class Review:
         self.time = time
         self.summary = summary
         self.text = text
+    def __repr__(self):
+        return f"Review({self.rev_id}, {self.product_id}, {self.user_id}, {self.profile_name}, {self.helpfulness_numerator}, {self.helpfulness_denominator}, {self.score}, {self.time}, {self.summary}, {self.text})"
+
+def import_data(filename:str='Reviews') -> list[Review]:
+        # while testing, please check to see if we need something to differentiate between two reviews (other than the object itself)
+        # in that case, this method should return a dict[int, Review] where int is the rev_id
+        path = f"archive/{filename}.csv"
+        try:
+            with open(path, newline='', encoding='utf-8') as csvfile:
+                data = []
+                reader = csv.reader(csvfile)
+                for row in reader:
+                    if row[0] == 'Id': continue
+                    data.append(Review(
+                        row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9]
+                    ))
+            return data
+        except FileNotFoundError:
+            print(f"Warning: File with filepath {path} was not found! Returned empty set. Please check to see that the file actually exists in that directory. (See this class's docstring for more info.)")
+            return []
 
 def normalize(value, min, max) -> float:
     """For better graphic representation, this function can help normalize any value to a percentage (between 0 and 1)
@@ -49,4 +70,9 @@ def normalize(value, min, max) -> float:
     except ZeroDivisionError:
         # no point in normalizing when all values are the same
         return 1.0
-    
+
+
+# test
+data = import_data()
+print(data[0])
+print(data[1])
