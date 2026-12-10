@@ -1,66 +1,85 @@
+from bisect import bisect_left, bisect_right
+from operator import attrgetter
+from operator import itemgetter
 
-class TreeNode:
-    def __init__(self, data, other_ds=None, parent=None):
-        self.other_ds = list(other_ds) if other_ds is not None else []
-        self.data = data
-        self.left = None
-        self.right = None
-        self.parent = parent
+class _Last:
+    """Last dimension: a sorted array answered with binary search."""
+    __slots__ = ("pts", "vals")
 
-    def insert(self, data):
-        if data < self.data:
-            if self.left is None:
-                self.left = TreeNode(data, parent=self)
+    def __init__(self, pts, key):
+        self.pts = sorted(pts, key=key)
+        self.vals = [key(p) for p in self.pts]
+
+    def query(self, lo, hi, out):
+        out.extend(self.pts[bisect_left(self.vals, lo):bisect_right(self.vals, hi)])
+
+
+class _Node:
+    __slots__ = ("lo", "hi", "left", "right", "point", "assoc")
+
+
+class RangeTree:
+    """
+    d-dimensional range tree.
+    keys: one function per dimension, each mapping a point to its coordinate,
+          e.g. [attrgetter("Score"), attrgetter("Time"), ...].
+    Query intervals are closed: lows[i] <= key_i(p) <= highs[i].
+    Query time O(log^d n + k); space O(n log^(d-1) n).
+    """
+
+    def __init__(self, points, keys):
+        self.keys = list(keys)
+        self.d = len(self.keys)
+        self.root = self._build(list(points), 0)
+
+    def _build(self, pts, dim):
+        if not pts:
+            return None
+        if dim == self.d - 1:
+            return _Last(pts, self.keys[dim])
+        pts.sort(key=self.keys[dim])
+        return self._tree(pts, dim)
+
+    def _tree(self, pts, dim):
+        """pts is already sorted by keys[dim]."""
+        key = self.keys[dim]
+        node = _Node()
+        node.lo, node.hi = key(pts[0]), key(pts[-1])
+        if len(pts) == 1:
+            node.point = pts[0]
+            node.left = node.right = node.assoc = None
+            return node
+        node.point = None
+        mid = len(pts) // 2
+        node.left = self._tree(pts[:mid], dim)
+        node.right = self._tree(pts[mid:], dim)
+        node.assoc = self._build(list(pts), dim + 1)  # tree on next dimension
+        return node
+
+    def query(self, lows, highs):
+        out = []
+        if self.root is not None:
+            self._query(self.root, 0, lows, highs, out)
+        return out
+
+    def _inside(self, p, start, lows, highs):
+        return all(lows[i] <= self.keys[i](p) <= highs[i] for i in range(start, self.d))
+
+    def _query(self, node, dim, lows, highs, out):
+        lo, hi = lows[dim], highs[dim]
+        if dim == self.d - 1:                    # node is a _Last
+            node.query(lo, hi, out)
+            return
+        if node.hi < lo or node.lo > hi:         # disjoint
+            return
+        if lo <= node.lo and node.hi <= hi:      # canonical subtree: go one dimension deeper
+            if node.point is not None:           # leaf: just check remaining dims
+                if self._inside(node.point, dim + 1, lows, highs):
+                    out.append(node.point)
             else:
-                self.left.insert(data)
-        elif data > self.data:
-            if self.right is None:
-                self.right = TreeNode(data, parent=self)
-            else:
-                self.right.insert(data)
-        
-    def search(self, data):
-        if self.data == data:
-            return self
-        child = self.left if data < self.data else self.right
-        if child is None:
-            return None  # not found
-        return child.search(data)
-
-    def _replace_in_parent(self, new):
-        """Make self's parent point at `new` instead of self."""
-        if self.parent is not None:
-            if self.parent.left is self:
-                self.parent.left = new
-            else:
-                self.parent.right = new
-        if new is not None:
-            new.parent = self.parent
-
-    def delete(self):
-        """Remove this node from its tree, relinking neighbours.
-        Returns the node that took its place (or None)."""
-        if self.left is not None and self.right is not None:
-            # Two children: splice in the in-order successor node itself
-            succ = self.right
-            while succ.left is not None:
-                succ = succ.left
-
-            if succ.parent is not self:
-                succ._replace_in_parent(succ.right)
-                succ.right = self.right
-                succ.right.parent = succ
-
-            succ.left = self.left
-            succ.left.parent = succ
-            self._replace_in_parent(succ)
-            replacement = succ
-        else:
-            replacement = self.left if self.left is not None else self.right
-            self._replace_in_parent(replacement)
-
-        # Fully detach the removed node
-        self.parent = self.left = self.right = None
-        return replacement
+                self._query(node.assoc, dim + 1, lows, highs, out)
+            return
+        self._query(node.left, dim, lows, highs, out)
+        self._query(node.right, dim, lows, highs, out)
 
 
