@@ -47,7 +47,7 @@ class Review:
 def import_data(filename:str='Reviews') -> list[Review]:
         # while testing, please check to see if we need something to differentiate between two reviews (other than the object itself)
         # in that case, this method should return a dict[int, Review] where int is the rev_id
-        path = f"archive/{filename}.csv"
+        path = f"data/{filename}.csv"
         try:
             with open(path, newline='', encoding='utf-8') as csvfile:
                 data = []

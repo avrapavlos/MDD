@@ -1,6 +1,9 @@
 from bisect import bisect_left, bisect_right
 from operator import attrgetter
 from operator import itemgetter
+import sys, os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from utils import Review, import_data
 
 class _Last:
     """Last dimension: a sorted array answered with binary search."""
@@ -83,3 +86,8 @@ class RangeTree:
         self._query(node.right, dim, lows, highs, out)
 
 
+if __name__ == "__main__":
+    path = "prepared_reviews"
+    data = import_data(path)
+    keys = [itemgetter(i) for i in range(1, 568455)]
+    tree = RangeTree(data, keys)
