@@ -7,8 +7,6 @@ from math import floor
 from rect import Rect, rect_from_point
 import heapq
 
-#TODO: FIX BUGS IN 4.a, 4.b!!!!!
-
     
 class rEntry:
     """
@@ -143,6 +141,16 @@ class rTree:
                     counter+=1
                     heapq.heappush(heap, (e.rect.min_dist(point), counter, e if x.is_leaf else e.child))
         return result
+    
+    def choose_leaf(self, rect:Rect) -> rNode:
+        node = self.root
+        while not node.is_leaf:
+            arr = []
+            for e in node.entries:
+                arr.append((e.rect.enlargement_cost(rect), e.rect.volume(), e.rect.margin(), e))
+            _, _, _, _, n = min(arr)
+            node = n.child
+        return node
     
 class rTreeError(Exception):
     def __init__(self, msg):
