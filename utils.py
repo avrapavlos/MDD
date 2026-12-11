@@ -55,7 +55,7 @@ def import_data(filename:str='Reviews') -> list[Review]:
                 for row in reader:
                     if row[0] == 'Id': continue
                     data.append(Review(
-                        row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9]
+                        int(row[0]), row[1], row[2], row[3], int(row[4]), int(row[5]), int(row[6]), int(row[7]), row[8], row[9]
                     ))
             return data
         except FileNotFoundError:

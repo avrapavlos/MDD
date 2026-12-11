@@ -89,5 +89,20 @@ class RangeTree:
 if __name__ == "__main__":
     path = "prepared_reviews"
     data = import_data(path)
-    keys = [itemgetter(i) for i in range(1, 568455)]
-    tree = RangeTree(data, keys)
+    keys = [
+        lambda r: int(r.score),
+        lambda r: int(r.time),
+        lambda r: int(r.helpfulness_numerator),
+        lambda r: int(r.helpfulness_denominator)
+    ]
+    # temporary [:10000] because my RAM crashes with so many records and a 4D range_tree, so we test it with this for now
+    # TODO: maybe somehow try to improve space O(nlogn) OR agree to compare the trees on only up to 20K entries
+    tree = RangeTree(data[:10000], keys)
+    lows  = [4, 1300000000, 5,   0]
+    highs = [5, 1350000000, 100, 1000]
+    res = tree.query(lows, highs)
+    brute = [r for r in data[:10000]
+             if all(lo <= k(r) <= hi for k, lo, hi in zip(keys, lows, highs))]
+    assert len(brute) == len(res), (len(brute), len(res))
+    print(len(res), "matches")
+    print(len(brute)==len(res))
