@@ -6,6 +6,7 @@ from utils import Review
 from math import floor
 from rect import Rect, rect_from_point
 import heapq
+from itertools import combinations
 
     
 class rEntry:
@@ -50,8 +51,8 @@ class rNode:
         for entry in self.entries[1:]:
             temp = temp.mbr(entry.rect)
         return temp
-    def overflows(self, M): return len(self.entries)>M
-    def underflows(self, m):
+    def overflows(self, M) -> bool: return len(self.entries)>M
+    def underflows(self, m) -> bool:
         """For internal nodes, it should be entries>m. For root it should be entries>2. For roots that are also leaves, idk.""" 
         return len(self.entries)<m if self.parent is not None else (
             len(self.entries)<2 if not self.is_leaf
@@ -74,6 +75,39 @@ class rNode:
             if e.child == self:
                 return e
         raise rTreeError("Warning! Tried to find entry in parent but there are no entries that match this node.")
+    def split(self, m) -> "rNode":
+        """Quadratic split. Keeps one group in self, returns a new sibling node with the other."""
+        remaining = self.entries
+        self.entries = []
+        new_node = rNode(is_leaf=self.is_leaf)
+        def waste(a,b):
+            big = a.rect.mbr(b.rect)
+            return (big.volume()-a.rect.volume()-b.rect.volume(), big.margin())
+        s1, s2 = max(combinations(remaining, 2), key=lambda p: waste(*p))
+        remaining.remove(s1)
+        remaining.remove(s2)
+        self.add_entry(s1)
+        new_node.add_entry(s2)
+        r1, r2 = s1.rect, s2.rect
+        while remaining:
+            if len(self.entries) + len(remaining) == m:
+                for e in remaining:
+                    self.add_entry(e)
+                break
+            if len(new_node.entries) + len(remaining) == m:
+                for e in remaining:
+                    new_node.add_entry(e)
+                break
+            e = max(remaining, key=lambda e: abs(r1.enlargement_cost(e.rect)-r2.enlargement_cost(e.rect)))
+            remaining.remove(e)
+            d1, d2 = r1.enlargement_cost(e.rect), r2.enlargement_cost(e.rect)
+            if (d1, r1.volume(), len(self.entries)) <= (d2, r2.volume(), len(new_node.entries)):
+                self.add_entry(e)
+                r1 = r1.mbr(e.rect)
+            else:
+                new_node.add_entry(e)
+                r2 = r2.mbr(e.rect)
+        return new_node
         
 class rTree:
     """The class for the r-tree itself. Requires only the root node for definition. Contains all tree methods.
@@ -142,17 +176,110 @@ class rTree:
                     heapq.heappush(heap, (e.rect.min_dist(point), counter, e if x.is_leaf else e.child))
         return result
     
-    def choose_leaf(self, rect:Rect) -> rNode:
-        node = self.root
-        while not node.is_leaf:
-            arr = []
-            for e in node.entries:
-                arr.append((e.rect.enlargement_cost(rect), e.rect.volume(), e.rect.margin(), e))
-            _, _, _, _, n = min(arr)
-            node = n.child
-        return node
+    def adjust_tree(self, node:rNode, new_node:rNode=None):
+        while node is not self.root:
+            parent = node.parent
+            node.entry_in_parent().rect = node.mbr()
+            if new_node is not None:
+                parent.add_entry(rEntry(child=new_node))
+                new_node = parent.split(self.min_epn) if parent.overflows(self.max_epn) else None
+            node = parent
+        if new_node is not None:
+            # split the root
+            new_root = rNode(is_leaf=False)
+            new_root.add_entry(rEntry(child=self.root))
+            new_root.add_entry(rEntry(child=new_node))
+            self.root = new_root
+        return
     
+    def choose_node(self, rect:Rect, level:int=0) -> rNode:
+        """Stops at the given level (0 = leaf)."""
+        node = self.root
+        node_level = self.height() - 1 # the root's level
+        while node_level > level:
+            node = min(node.entries, key=lambda e: (
+                e.rect.enlargement_cost(rect), e.rect.volume(), e.rect.margin()
+            )).child
+            node_level -= 1
+        return node
+
+    def _insert_at(self, entry:rEntry, level:int=0):
+        node = self.choose_node(entry.rect, level)
+        node.add_entry(entry)
+        new_node = node.split(self.min_epn) if node.overflows(self.max_epn) else None
+        self.adjust_tree(node, new_node)
+
+    def insert(self, entry:rEntry):
+        self._insert_at(entry, 0)
+        self.size += 1
+    
+    def find_leaf(self, review:Review, node:rNode=None):
+        """Returns (leaf, entry) holding this exact review, or None."""
+        if node is None: node = self.root
+        point = review.to_point()
+        if node.is_leaf:
+            for e in node.entries:
+                if e.data is review: # identity, not just same point
+                    return node, e
+            return None
+        for e in node.entries:
+            if e.rect.contains_point(point):
+                found = self.find_leaf(review, e.child)
+                if found: return found
+        return None
+
+    def delete(self, review:Review) -> bool:
+        found = self.find_leaf(review)
+        if found is None:
+            return False
+        leaf, entry = found
+        leaf.remove_entry(entry)
+        self.size -= 1
+        self.condense_tree(leaf)
+        return True
+
+    def condense_tree(self, node:rNode):
+        orphans = [] # (entry, level) pairs
+        level = 0
+        while node is not self.root:
+            parent = node.parent
+            if node.underflows(self.min_epn):
+                parent.remove_entry(node.entry_in_parent())
+                orphans.extend((e, level) for e in node.entries)
+                node.parent = None
+            else:
+                node.entry_in_parent().rect = node.mbr()
+            node = parent
+            level += 1
+
+        for e, lvl in orphans:
+            self._insert_at(e, lvl)
+
+        if not self.root.is_leaf and len(self.root.entries) == 1:
+            self.root = self.root.entries[0].child
+            self.root.parent = None
+    
+    def update(self, review:Review, **changes) -> bool:
+        """e.g. tree.update(r, score=5, helpfulness_numerator=3)"""
+        if not self.delete(review):
+            return False
+        for field, value in changes.items():
+            setattr(review, field, value)
+        self.insert(rEntry(data=review))
+        return True
+        
 class rTreeError(Exception):
     def __init__(self, msg):
         super().__init__(msg)
     
+# tests ahead
+tree = rTree(M=4)
+same = [Review(i, "p", "u", "n", 1, 2, 5, 1000, "", "") for i in range(20)]  # 20 reviews, same point
+for r in same:
+    tree.insert(rEntry(data=r))
+assert len(tree.match(same[0].to_point())) == 20
+for i, r in enumerate(same):
+    assert tree.delete(r)
+    left = {e.data.rev_id for e in tree.match(r.to_point())}
+    assert r.rev_id not in left and len(left) == 19 - i
+assert tree.size == 0 and tree.root.is_leaf

@@ -1,6 +1,6 @@
 """_This file contains useful classes that can be accessed from all data structures._
 """
-
+import csv
 class Review:
     """This class was designed specifically based on the data from the project dataset.
     ### SQLITE code from the file:
@@ -43,6 +43,24 @@ class Review:
     def to_point(self) -> tuple:
         """This function turns a Review into a 4D point for our rectangles and trees. I used the four properties in the project instructions."""
         return (self.score, self.time, self.helpfulness_numerator, self.helpfulness_denominator)
+
+def import_data(filename:str='Reviews') -> list[Review]:
+        # while testing, please check to see if we need something to differentiate between two reviews (other than the object itself)
+        # in that case, this method should return a dict[int, Review] where int is the rev_id
+        path = f"data/{filename}.csv"
+        try:
+            with open(path, newline='', encoding='utf-8') as csvfile:
+                data = []
+                reader = csv.reader(csvfile)
+                for row in reader:
+                    if row[0] == 'Id': continue
+                    data.append(Review(
+                        int(row[0]), row[1], row[2], row[3], int(row[4]), int(row[5]), int(row[6]), int(row[7]), row[8], row[9]
+                    ))
+            return data
+        except FileNotFoundError:
+            print(f"Warning: File with filepath {path} was not found! Returned empty set. Please check to see that the file actually exists in that directory. (See this class's docstring for more info.)")
+            return []
 
 def normalize(value, min, max) -> float:
     """For better graphic representation, this function can help normalize any value to a percentage (between 0 and 1)
