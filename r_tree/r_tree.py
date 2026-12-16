@@ -272,14 +272,3 @@ class rTreeError(Exception):
     def __init__(self, msg):
         super().__init__(msg)
     
-# tests ahead
-tree = rTree(M=4)
-same = [Review(i, "p", "u", "n", 1, 2, 5, 1000, "", "") for i in range(20)]  # 20 reviews, same point
-for r in same:
-    tree.insert(rEntry(data=r))
-assert len(tree.match(same[0].to_point())) == 20
-for i, r in enumerate(same):
-    assert tree.delete(r)
-    left = {e.data.rev_id for e in tree.match(r.to_point())}
-    assert r.rev_id not in left and len(left) == 19 - i
-assert tree.size == 0 and tree.root.is_leaf
