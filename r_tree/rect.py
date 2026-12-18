@@ -1,5 +1,5 @@
 """Helper class for anything that requires rectangles"""
-from math import prod, sqrt
+from math import prod, hypot
 
 class Rect:
     """
@@ -84,14 +84,16 @@ class Rect:
         return True
     
     def min_dist(self, point:tuple) -> float:
-        """For KNN. I am using the distance with square roots, so we either compare them with square root distances or we take out the root and just keep the summed squares."""
+        """For KNN. Euclidean distance from the point to the closest point of the rectangle (0 if inside).
+        Uses hypot instead of summing squares in a float: with Time ~1e9 the squares reach ~1e18 and
+        the small dimensions (score, helpfulness) would be rounded away."""
         if len(point) != self.D: raise DimensionMismatchError
-        temp = 0.0
+        diffs = []
         for mins, maxs, p in zip(self.min_vals, self.max_vals, point):
-            if p<mins: temp += (mins-p)**2
-            elif p>maxs: temp += (p-maxs)**2
+            if p < mins: diffs.append(mins - p)
+            elif p > maxs: diffs.append(p - maxs)
             # otherwise, it is between and the distance in that dimension is 0
-        return sqrt(temp)
+        return hypot(*diffs)   # hypot() with no arguments returns 0.0
             
         
 class DimensionMismatchError(Exception):

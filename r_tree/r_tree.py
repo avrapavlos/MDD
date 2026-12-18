@@ -156,6 +156,9 @@ class rTree:
                 if e.rect.intersects(query):
                     res.extend(self.search(query, e.child))
         return res
+    
+    def range_query(self, min_values: tuple, max_values: tuple) -> list[rEntry]:
+        return self.search(Rect(min_values, max_values))
         
     def match(self, point:tuple) -> list[rEntry]:
         """Returns search for a point."""
