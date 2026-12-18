@@ -28,15 +28,20 @@ class KDTree:
         # Αρχικά το δέντρο είναι άδειο
         self.root = None
 
+        # Αντιστοίχιση κάθε ID με τον αντίστοιχο κόμβο
+        self.id_map = {}
+
 
     def build(self, points):
 
-        # Αν δεν υπάρχουν σημεία, το δέντρο είναι άδειο
+        # Αρχικοποίηση του λεξικού
+        self.id_map = {}
+
         if not points:
             self.root = None
             return
 
-        # Ξεκινάμε την αναδρομική κατασκευή
+        # Δημιουργία του δέντρου
         self.root = self._build_recursive(
             points,
             0,
@@ -44,37 +49,49 @@ class KDTree:
             0
         )
 
+        # Καταχώριση όλων των κόμβων στο λεξικό
+        def register_nodes(node):
+
+            if node is None:
+                return
+
+            self.id_map[node.review_id] = node
+
+            register_nodes(node.left)
+            register_nodes(node.right)
+
+        register_nodes(self.root)
 
 
+
+    
     def _quickselect(self, points, left, right, median, axis):
 
         while left < right:
 
-            # Επιλέγουμε pivot με τη μέθοδο median-of-three
+            # Επιλέγουμε τρία υποψήφια στοιχεία
             middle = (left + right) // 2
 
             candidates = [
-                points[left],
-                points[middle],
-                points[right]
+                ((points[left][0][axis], points[left][1]), left),
+                ((points[middle][0][axis], points[middle][1]), middle),
+                ((points[right][0][axis], points[right][1]), right)
             ]
 
-            candidates.sort(
-                key=lambda item: (item[0][axis], item[1])
-            )
+            # Ταξινομούμε τα τρία στοιχεία και κρατάμε
+            # απευθείας τη θέση του μεσαίου
+            candidates.sort(key=lambda item: item[0])
 
-            pivot = candidates[1]
-            pivot_key = (pivot[0][axis], pivot[1])
+            pivot_index = candidates[1][1]
+            pivot_key = candidates[1][0]
 
-            # Βάζουμε το pivot στο τέλος
-            pivot_index = points.index(pivot, left, right + 1)
-
+            # Μεταφέρουμε το pivot στο τέλος
             points[pivot_index], points[right] = (
                 points[right],
                 points[pivot_index]
             )
 
-            # Θέση όπου θα τοποθετηθεί το pivot
+            # Θέση τοποθέτησης του pivot
             store_index = left
 
             for i in range(left, right):
@@ -82,6 +99,7 @@ class KDTree:
                 current_key = (points[i][0][axis], points[i][1])
 
                 if current_key < pivot_key:
+
                     points[i], points[store_index] = (
                         points[store_index],
                         points[i]
@@ -105,7 +123,7 @@ class KDTree:
             else:
                 right = store_index - 1
 
-                
+
     def _build_recursive(self, points, left, right, depth):
 
         # Αν δεν υπάρχουν άλλα σημεία, επιστρέφουμε None
@@ -151,13 +169,19 @@ class KDTree:
 
         return node
 
+
     def insert(self, point, review_id):
         # Ελέγχουμε αν το σημείο έχει ακριβώς k διαστάσεις
         if len(point) != self.k:
             raise ValueError("Point must have exactly k dimensions")
 
+        # Δεν επιτρέπουμε διπλά Id
+        if review_id in self.id_map:
+            raise ValueError("Review ID already exists")
+    
         # Δημιουργούμε τον νέο κόμβο
         new_node = KDNode(point, review_id)
+        self.id_map[review_id] = new_node
 
         # Αν το δέντρο είναι άδειο, ο νέος κόμβος γίνεται ρίζα
         if self.root is None:
@@ -166,61 +190,38 @@ class KDTree:
 
         # Ξεκινάμε από τη ρίζα
         current = self.root
-
-        # Το προηγούμενο επίπεδο
         depth = 0
 
         while True:
-            # Επιλέγουμε τη διάσταση που εξετάζουμε
+            # Επιλέγουμε τη διάσταση διαχωρισμού
             axis = depth % self.k
 
+            # Συγκρίνουμε το νέο σημείο με τον τρέχοντα κόμβο
             if (point[axis], review_id) < (current.point[axis], current.review_id):
+
+                # Αν δεν υπάρχει αριστερό παιδί, εισάγουμε εκεί
                 if current.left is None:
                     current.left = new_node
                     return
+
                 current = current.left
+
             else:
+
+                # Αν δεν υπάρχει δεξί παιδί, εισάγουμε εκεί
                 if current.right is None:
                     current.right = new_node
                     return
+
                 current = current.right
 
-                        # Προχωράμε στο επόμενο επίπεδο
-                depth += 1
+            # Αυξάνουμε το βάθος ανεξάρτητα από την κατεύθυνση
+            depth += 1
 
 
 
     def search(self, review_id):
-        # Ξεκινάμε από τη ρίζα
-        current = self.root
-
-        # Χρησιμοποιούμε στοίβα για τη διάσχιση του δέντρου
-        stack = []
-
-        # Αν υπάρχει ρίζα, την προσθέτουμε στη στοίβα
-        if current is not None:
-            stack.append(current)
-
-        # Συνεχίζουμε όσο υπάρχουν κόμβοι στη στοίβα
-        while stack:
-
-            # Παίρνουμε τον επόμενο κόμβο
-            current = stack.pop()
-
-            # Ελέγχουμε αν βρήκαμε το Id
-            if current.review_id == review_id:
-                return current
-
-            # Προσθέτουμε τα παιδιά που υπάρχουν
-            if current.left is not None:
-                stack.append(current.left)
-
-            if current.right is not None:
-                stack.append(current.right)
-
-        # Αν δεν βρεθεί το Id, επιστρέφουμε None
-        return None
-
+        return self.id_map.get(review_id)
 
 
     def range_query(self, min_values, max_values):
@@ -469,9 +470,13 @@ class KDTree:
                     depth + 1
                 )
 
+                # Ενημερώνουμε το λεξικό με τη νέα θέση του Id
+                self.id_map[min_node.review_id] = node
+
                 # Αντικαθιστούμε τα δεδομένα του κόμβου
                 node.point = min_node.point
                 node.review_id = min_node.review_id
+
 
                 # Διαγράφουμε τον κόμβο που μεταφέραμε
                 node.right = self._delete_node(
@@ -491,6 +496,9 @@ class KDTree:
                     axis,
                     depth + 1
                 )
+
+                # Ενημερώνουμε το λεξικό με τη νέα θέση του Id
+                self.id_map[min_node.review_id] = node
 
                 # Αντικαθιστούμε τα δεδομένα του κόμβου
                 node.point = min_node.point
@@ -535,6 +543,8 @@ class KDTree:
         if self.search(review_id) is None:
             return False
 
+        self.id_map.pop(review_id, None)
+
         # Εκτελούμε τη διαγραφή ξεκινώντας από τη ρίζα
         self.root = self._delete_node(
             self.root,
@@ -566,26 +576,61 @@ class KDTree:
         return True
 
 
-if __name__ == "__main__":
+print("\nKNN CORRECTNESS TEST")
 
-    print("\nDUPLICATE VALUES TEST")
+import math
 
-    duplicate_points = [
-        ((5, 1300000000, 2, 4), 101),
-        ((5, 1300000000, 2, 4), 102),
-        ((5, 1300000000, 2, 4), 103),
-        ((4, 1300000000, 2, 4), 104),
-        ((4, 1300000000, 2, 4), 105),
-        ((3, 1200000000, 1, 2), 106),
-    ]
+knn_tree = KDTree()
 
-    duplicate_tree = KDTree()
-    duplicate_tree.build(duplicate_points)
+knn_points = [
+    ((5, 1300000000, 2, 4), 101),
+    ((3, 1200000000, 1, 2), 102),
+    ((7, 1400000000, 3, 5), 103),
+    ((2, 1100000000, 1, 2), 104),
+    ((4, 1250000000, 2, 3), 105),
+    ((6, 1350000000, 2, 4), 106),
+    ((8, 1450000000, 3, 5), 107),
+]
 
-    # Έλεγχος αναζήτησης όλων των εγγραφών
-    for review_id in range(101, 107):
-        print(
-            f"Id {review_id}:",
-            "Found" if duplicate_tree.search(review_id) else "Not Found"
+knn_tree.build(knn_points)
+
+query = (5, 1300000000, 2, 4)
+k_neighbors = 3
+scale = (1, 100000000, 1, 1)
+
+# Αποτελέσματα KD-Tree
+kd_results = knn_tree.knn(query, k_neighbors, scale)
+
+kd_ids = sorted(node.review_id for _, node in kd_results)
+
+# Αποτελέσματα Brute Force
+brute_results = []
+
+for point, review_id in knn_points:
+
+    distance = math.sqrt(
+        sum(
+            ((point[i] - query[i]) / scale[i]) ** 2
+            for i in range(4)
         )
+    )
 
+    brute_results.append((distance, review_id))
+
+brute_results.sort(key=lambda item: item[0])
+
+brute_ids = sorted(
+    review_id
+    for _, review_id in brute_results[:k_neighbors]
+)
+
+print("KD-Tree IDs:", kd_ids)
+print("Brute Force IDs:", brute_ids)
+
+print("Missing IDs:", set(brute_ids) - set(kd_ids))
+print("Extra IDs:", set(kd_ids) - set(brute_ids))
+
+print(
+    "SUCCESS:",
+    kd_ids == brute_ids
+)

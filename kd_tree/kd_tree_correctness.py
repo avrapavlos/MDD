@@ -2,6 +2,7 @@
 import pandas as pd
 from pathlib import Path
 import sys
+import math
 
 # Βρίσκουμε τον κεντρικό φάκελο του έργου
 project_root = Path(__file__).resolve().parents[1]
@@ -110,3 +111,69 @@ else:
 
     print("\nΠΡΩΤΑ ΕΠΙΠΛΕΟΝ ΑΝΑΓΝΩΡΙΣΤΙΚΑ:")
     print(list(extra_ids)[:10])
+
+def check_id_map(tree):
+
+    # Συγκεντρώνουμε όλα τα IDs που υπάρχουν πραγματικά στο δέντρο
+    tree_ids = set()
+    stack = []
+
+    if tree.root is not None:
+        stack.append(tree.root)
+
+    while stack:
+        node = stack.pop()
+
+        tree_ids.add(node.review_id)
+
+        if node.left is not None:
+            stack.append(node.left)
+
+        if node.right is not None:
+            stack.append(node.right)
+
+    # Συγκρίνουμε τα IDs του δέντρου με αυτά του λεξικού
+    map_ids = set(tree.id_map.keys())
+
+    missing = tree_ids - map_ids
+    extra = map_ids - tree_ids
+
+    # Ελέγχουμε και αν οι αναφορές δείχνουν στους σωστούς κόμβους
+    wrong_references = []
+
+    for review_id in tree_ids:
+        if tree.id_map.get(review_id) is not find_node(tree.root, review_id):
+            wrong_references.append(review_id)
+
+    print("\nID_MAP CONSISTENCY TEST")
+    print("IDs στο δέντρο:", len(tree_ids))
+    print("IDs στο λεξικό:", len(map_ids))
+    print("Ελλείποντα IDs:", missing)
+    print("Επιπλέον IDs:", extra)
+    print("Λανθασμένες αναφορές:", wrong_references)
+
+    return not missing and not extra and not wrong_references
+
+
+def find_node(root, review_id):
+
+    if root is None:
+        return None
+
+    stack = [root]
+
+    while stack:
+        node = stack.pop()
+
+        if node.review_id == review_id:
+            return node
+
+        if node.left is not None:
+            stack.append(node.left)
+
+        if node.right is not None:
+            stack.append(node.right)
+
+    return None
+
+
